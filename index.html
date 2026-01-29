@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kindergarten Math: Fruit Addition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&family=Fredoka+One&display=swap');
+        
+        body {
+            font-family: 'Comic Neue', cursive;
+            touch-action: manipulation;
+            background: #f0fdf4;
+            overflow: hidden;
+        }
+
+        .title-font {
+            font-family: 'Fredoka One', cursive;
+        }
+
+        .plate {
+            background: #ffffff;
+            border: 8px solid #e2e8f0;
+            border-radius: 50%;
+            box-shadow: inset 0 4px 6px rgba(0,0,0,0.1), 0 10px 15px -3px rgba(0,0,0,0.1);
+            position: relative;
+            transition: transform 0.3s ease;
+        }
+
+        .fruit {
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+            filter: drop-shadow(0 4px 3px rgba(0,0,0,0.2));
+            z-index: 10;
+        }
+
+        .fruit:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            z-index: 100;
+        }
+
+        #feedback-modal {
+            display: none;
+            backdrop-filter: blur(4px);
+        }
+
+        .equation-box {
+            background: #fff;
+            border: 4px dashed #10b981;
+            padding: 10px 20px;
+            border-radius: 20px;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col items-center justify-between p-4 bg-emerald-50">
+
+    <!-- Header Area -->
+    <div class="w-full max-w-4xl flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm border-b-4 border-emerald-200">
+        <div>
+            <h1 class="title-font text-2xl md:text-3xl text-emerald-600">Fruit Addition Fun! 🍎</h1>
+            <p class="text-gray-500 font-bold">Question <span id="q-number">1</span> of 10</p>
+        </div>
+        <div class="text-right">
+            <div class="text-sm font-bold text-gray-400">SCORE</div>
+            <div id="score-display" class="text-3xl title-font text-orange-500">0</div>
+        </div>
+    </div>
+
+    <!-- Equation Display -->
+    <div class="mt-4 equation-box shadow-sm">
+        <div id="equation-text" class="text-4xl md:text-5xl title-font text-emerald-700">
+            2 + 3 = ?
+        </div>
+    </div>
+
+    <!-- Main Play Area -->
+    <div id="game-container" class="relative w-full max-w-5xl flex-grow flex flex-col md:flex-row items-center justify-around gap-8 p-4">
+        
+        <!-- Left Plate -->
+        <div id="plate-left" class="plate w-60 h-60 md:w-80 md:h-80 flex flex-wrap content-center justify-center p-6">
+            <div class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-blue-500 text-white px-4 py-1 rounded-full text-xl title-font shadow-lg whitespace-nowrap">Plate A</div>
+        </div>
+
+        <!-- Addition Sign (Visual Only) -->
+        <div class="hidden md:block text-6xl md:text-8xl title-font text-emerald-400">+</div>
+
+        <!-- Right Plate -->
+        <div id="plate-right" class="plate w-60 h-60 md:w-80 md:h-80 flex flex-wrap content-center justify-center p-6">
+            <div class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-red-500 text-white px-4 py-1 rounded-full text-xl title-font shadow-lg whitespace-nowrap">Plate B</div>
+        </div>
+
+    </div>
+
+    <!-- Controls Area -->
+    <div class="w-full max-w-2xl bg-white rounded-3xl p-6 shadow-xl border-t-4 border-emerald-100 mb-4">
+        <div class="flex flex-col items-center gap-4">
+            <div class="text-xl md:text-2xl font-bold text-emerald-700">How many fruits in total?</div>
+            <div class="flex items-center gap-4">
+                <input type="number" id="answer-input" placeholder="?" 
+                    class="w-24 h-20 text-center text-4xl title-font border-4 border-emerald-200 rounded-2xl focus:outline-none focus:border-emerald-500 transition-colors">
+                <button onclick="checkAnswer()" 
+                    class="bg-orange-500 hover:bg-orange-600 text-white px-8 py-4 rounded-2xl text-2xl title-font shadow-[0_6px_0_#c2410c] active:shadow-none active:translate-y-1 transition-all">
+                    CHECK!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div id="feedback-modal" class="fixed inset-0 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full shadow-2xl border-8 border-emerald-100 text-center transform scale-110">
+            <div id="modal-emoji" class="text-7xl mb-4">🌟</div>
+            <h2 id="modal-title" class="text-3xl title-font text-emerald-600 mb-2">Great Job!</h2>
+            <p id="modal-text" class="text-xl text-gray-600 mb-6">That is the correct answer.</p>
+            <button id="modal-btn" onclick="nextQuestion()" 
+                class="w-full bg-emerald-500 hover:bg-emerald-600 text-white py-4 rounded-xl text-xl title-font shadow-[0_4px_0_#065f46] active:translate-y-1 active:shadow-none transition-all">
+                NEXT QUESTION
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Sound Generator using Web Audio API (No external files needed)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSuccessSound() {
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            notes.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.1);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime + i * 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.1 + 0.3);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + i * 0.1);
+                osc.stop(audioCtx.currentTime + i * 0.1 + 0.3);
+            });
+        }
+
+        function playFailSound() {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.5);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        // Assets
+        const FRUIT_SVGS = {
+            apple: `<svg width="50" height="50" viewBox="0 0 100 100"><circle cx="50" cy="55" r="40" fill="#ef4444"/><path d="M50 20 Q55 10 60 5" stroke="#15803d" stroke-width="4" fill="none"/><path d="M45 25 Q50 15 55 25" fill="#15803d"/></svg>`,
+            orange: `<svg width="50" height="50" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#f97316"/><circle cx="40" cy="40" r="2" fill="#fb923c"/><circle cx="60" cy="50" r="2" fill="#fb923c"/><circle cx="50" cy="65" r="2" fill="#fb923c"/></svg>`,
+            grapes: `<svg width="50" height="50" viewBox="0 0 100 100"><circle cx="40" cy="40" r="12" fill="#a855f7"/><circle cx="60" cy="40" r="12" fill="#a855f7"/><circle cx="50" cy="55" r="12" fill="#a855f7"/><circle cx="40" cy="70" r="12" fill="#a855f7"/><circle cx="60" cy="70" r="12" fill="#a855f7"/><path d="M50 28 V15" stroke="#15803d" stroke-width="4"/></svg>`
+        };
+
+        let currentQuestion = 1;
+        let score = 0;
+        let targetSum = 0;
+        let num1 = 0;
+        let num2 = 0;
+        let activeFruitType = 'apple';
+
+        const plates = {
+            left: document.getElementById('plate-left'),
+            right: document.getElementById('plate-right')
+        };
+
+        function initGame() {
+            generateQuestion();
+            setupDragAndDrop();
+        }
+
+        function generateQuestion() {
+            if (currentQuestion > 10) {
+                showFinalResults();
+                return;
+            }
+
+            document.getElementById('q-number').innerText = currentQuestion;
+            document.getElementById('answer-input').value = '';
+            
+            // Randomly split 0-10 total into two numbers
+            targetSum = Math.floor(Math.random() * 11); // 0 to 10
+            num1 = Math.floor(Math.random() * (targetSum + 1));
+            num2 = targetSum - num1;
+
+            // Update Equation Text
+            document.getElementById('equation-text').innerHTML = `${num1} + ${num2} = ?`;
+
+            const types = Object.keys(FRUIT_SVGS);
+            activeFruitType = types[Math.floor(Math.random() * types.length)];
+
+            // Clear plates
+            plates.left.innerHTML = '<div class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-blue-500 text-white px-4 py-1 rounded-full text-xl title-font shadow-lg whitespace-nowrap">Plate A</div>';
+            plates.right.innerHTML = '<div class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-red-500 text-white px-4 py-1 rounded-full text-xl title-font shadow-lg whitespace-nowrap">Plate B</div>';
+
+            for (let i = 0; i < num1; i++) addFruitToPlate(plates.left);
+            for (let i = 0; i < num2; i++) addFruitToPlate(plates.right);
+        }
+
+        function addFruitToPlate(plate) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'fruit p-1';
+            wrapper.innerHTML = FRUIT_SVGS[activeFruitType];
+            wrapper.draggable = true;
+            wrapper.style.transform = `rotate(${Math.random() * 20 - 10}deg)`;
+            plate.appendChild(wrapper);
+        }
+
+        function checkAnswer() {
+            const userVal = parseInt(document.getElementById('answer-input').value);
+            const modal = document.getElementById('feedback-modal');
+            const title = document.getElementById('modal-title');
+            const text = document.getElementById('modal-text');
+            const emoji = document.getElementById('modal-emoji');
+            const btn = document.getElementById('modal-btn');
+
+            if (isNaN(userVal)) return;
+
+            modal.style.display = 'flex';
+
+            if (userVal === targetSum) {
+                score += 10;
+                document.getElementById('score-display').innerText = score;
+                document.getElementById('equation-text').innerHTML = `${num1} + ${num2} = <span class="text-orange-500">${targetSum}</span>`;
+                
+                emoji.innerText = '🌈';
+                title.innerText = 'Great Job!';
+                title.className = 'text-3xl title-font text-emerald-600 mb-2';
+                text.innerText = `That's correct! ${num1} + ${num2} makes ${targetSum}.`;
+                btn.innerText = 'NEXT QUESTION';
+                
+                playSuccessSound();
+                createConfetti();
+            } else {
+                emoji.innerText = '💡';
+                title.innerText = 'Not Yet!';
+                title.className = 'text-3xl title-font text-orange-500 mb-2';
+                text.innerText = `Try counting the fruits again. You can do it!`;
+                btn.innerText = 'TRY AGAIN';
+                
+                playFailSound();
+            }
+        }
+
+        function nextQuestion() {
+            const modal = document.getElementById('feedback-modal');
+            if (document.getElementById('modal-title').innerText === 'Great Job!') {
+                currentQuestion++;
+                generateQuestion();
+            }
+            modal.style.display = 'none';
+        }
+
+        function showFinalResults() {
+            const container = document.getElementById('game-container');
+            container.innerHTML = `
+                <div class="bg-white p-12 rounded-3xl shadow-2xl text-center max-w-md border-8 border-emerald-100">
+                    <div class="text-8xl mb-4">🏆</div>
+                    <h2 class="text-4xl title-font text-emerald-600 mb-4">Well Done!</h2>
+                    <p class="text-2xl mb-6">You're a Math Star! Your score: <span class="text-orange-500 font-bold">${score}</span></p>
+                    <button onclick="location.reload()" class="bg-emerald-500 text-white px-8 py-4 rounded-2xl text-2xl title-font shadow-lg">PLAY AGAIN</button>
+                </div>
+            `;
+            document.querySelector('.w-full.max-w-2xl').style.display = 'none';
+            document.querySelector('.equation-box').style.display = 'none';
+        }
+
+        function setupDragAndDrop() {
+            let draggedItem = null;
+
+            document.addEventListener('dragstart', (e) => {
+                if (e.target.closest('.fruit')) {
+                    draggedItem = e.target.closest('.fruit');
+                }
+            });
+
+            [plates.left, plates.right].forEach(plate => {
+                plate.addEventListener('dragover', (e) => e.preventDefault());
+                plate.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    if (draggedItem) plate.appendChild(draggedItem);
+                });
+            });
+
+            // Touch Support
+            document.addEventListener('touchstart', (e) => {
+                if (e.target.closest('.fruit')) draggedItem = e.target.closest('.fruit');
+            }, { passive: false });
+
+            document.addEventListener('touchmove', (e) => {
+                if (!draggedItem) return;
+                e.preventDefault();
+                const touch = e.touches[0];
+                draggedItem.style.position = 'fixed';
+                draggedItem.style.left = (touch.clientX - 25) + 'px';
+                draggedItem.style.top = (touch.clientY - 25) + 'px';
+            }, { passive: false });
+
+            document.addEventListener('touchend', (e) => {
+                if (!draggedItem) return;
+                draggedItem.style.position = 'static';
+                const touch = e.changedTouches[0];
+                const plate = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.plate');
+                if (plate) plate.appendChild(draggedItem);
+                draggedItem = null;
+            });
+        }
+
+        function createConfetti() {
+            for (let i = 0; i < 40; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.top = '-10px';
+                conf.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                document.body.appendChild(conf);
+                conf.animate([
+                    { transform: 'translateY(0) rotate(0)', opacity: 1 },
+                    { transform: `translateY(100vh) rotate(${Math.random() * 360}deg)`, opacity: 0 }
+                ], { duration: 2000 });
+                setTimeout(() => conf.remove(), 2000);
+            }
+        }
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
